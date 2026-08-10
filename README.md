@@ -15,8 +15,3 @@
 Made By : ahmedosama2013b@gmail.com
 
 Link : https://ahmedosama2013.github.io/mgames/
-
-
-
-
-<img width="472" height="686" alt="MGames" src="https://github.com/user-attachments/assets/6b037191-9484-480f-9595-ac0bd6a321c8" />
