@@ -1,6 +1,6 @@
 # 🕹️ MGames
 
-**MGames** is a lightweight, responsive arcade and mini game web application designed to bring classic interactive games together into a seamless single-page experience.
+**MGames** is a lightweight, responsive arcade and minigame web application designed to bring classic interactive games together into a seamless single-page experience.
 
 ## ✨ Features
 * **Guess the Flag:** Test your geography knowledge with real-time flag fetching, dynamic distance similarity matching, and streak tracking.
