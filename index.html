@@ -68,6 +68,13 @@
                             <p>Flap through obstacle pipes</p>
                         </div>
                     </div>
+                    <div class="lobby-card" data-target="game-echo" style="--accent-glow: #ec4899;">
+                        <div class="lobby-icon" style="background-color: rgba(236, 72, 153, 0.15); color: #ec4899;">🎵</div>
+                        <div class="lobby-info">
+                            <h3>Pattern Echo</h3>
+                            <p>Repeat the growing sequence</p>
+                        </div>
+                    </div>
                 </div>
                 <footer class="lobby-footer">
                     <a href="https://github.com/ahmedosama2013/mgames" target="_blank" rel="noopener noreferrer" class="footer-link">View on GitHub ↗</a>
@@ -195,6 +202,23 @@
                         </div>
                     </div>
                 </div>
+            </section>
+            <section id="game-echo" class="game-section hidden">
+                <div class="score-row centralize echo-stats">
+                    <div class="score-board">Round: <span id="echo-round">0</span></div>
+                    <div class="score-board">Best: <span id="echo-best">0</span></div>
+                    <button type="button" id="echo-mute" class="icon-btn" aria-label="Toggle sound">🔊</button>
+                </div>
+                <div id="echo-status" class="feedback-box">Watch the pattern, then repeat it</div>
+                <div class="board-wrapper">
+                    <div class="echo-board locked" id="echo-board">
+                        <button type="button" class="echo-pad" data-pad="0" style="--pad: #10b981;" aria-label="Green pad"></button>
+                        <button type="button" class="echo-pad" data-pad="1" style="--pad: #ef4444;" aria-label="Red pad"></button>
+                        <button type="button" class="echo-pad" data-pad="2" style="--pad: #f59e0b;" aria-label="Amber pad"></button>
+                        <button type="button" class="echo-pad" data-pad="3" style="--pad: #3b82f6;" aria-label="Blue pad"></button>
+                    </div>
+                </div>
+                <button type="button" id="echo-start" class="primary-btn full-width">Start Game</button>
             </section>
         </main>
     </div>
