@@ -9,6 +9,7 @@
 * **Retro Snake:** Classic snake arcade game built with HTML5 Canvas, complete with keyboard controls, swipe gesture support, and an on-screen D-Pad for mobile.
 * **High-Low:** A fast-paced number guessing game with history logs, intelligent feedback, and limited attempts.
 * **Flappy Pixel:** Precision tapping game featuring obstacle pipes, jump physics, and continuous collision detection.
+* **Pattern Echo:** A Simon-style sequence memory game with glowing pads, rising speed, sound effects, and a saved best score.
 * **Theme & UI:** Supports light and dark mode toggling with a sleek modern design.
 
 ---
