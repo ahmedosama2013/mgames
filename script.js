@@ -8,7 +8,8 @@ const arcadeApp = {
         'game-memory': { title: 'Memory Match', sub: 'Find the pairs' },
         'game-snake': { title: 'Retro Snake', sub: 'Eat apples, avoid walls' },
         'game-highlow': { title: 'High-Low', sub: 'Guess the number' },
-        'game-flappy': { title: 'Flappy Pixel', sub: 'Flap through obstacle pipes' }
+        'game-flappy': { title: 'Flappy Pixel', sub: 'Flap through obstacle pipes' },
+        'game-echo': { title: 'Pattern Echo', sub: 'Watch, then repeat' }
     },
 
     init() {
@@ -107,11 +108,13 @@ const arcadeApp = {
         if (id === 'game-snake') snakeGame.start();
         if (id === 'game-highlow') highLowGame.start();
         if (id === 'game-flappy') flappyGame.start();
+        if (id === 'game-echo') echoGame.start();
     },
 
     cleanupActiveLoops() {
         snakeGame.teardown();
         flappyGame.teardown();
+        echoGame.teardown();
     }
 };
 
@@ -719,6 +722,186 @@ const flappyGame = {
     teardown() {
         if (this.pulse) clearInterval(this.pulse);
         if (this.overlay) this.overlay.classList.remove('hidden');
+    }
+};
+
+// --- GAME 7: PATTERN ECHO ---
+const echoGame = {
+    sequence: [], step: 0, round: 0, best: 0, state: 'idle', // idle | showing | input | over
+    timers: [], audioCtx: null, muted: false, binded: false,
+    tones: [261.63, 329.63, 392.00, 523.25], // C4, E4, G4, C5
+
+    start() {
+        if (!this.binded) {
+            this.pads = document.querySelectorAll('.echo-pad');
+            this.board = document.getElementById('echo-board');
+            this.status = document.getElementById('echo-status');
+            this.roundEl = document.getElementById('echo-round');
+            this.bestEl = document.getElementById('echo-best');
+            this.startBtn = document.getElementById('echo-start');
+            this.muteBtn = document.getElementById('echo-mute');
+
+            try {
+                this.best = parseInt(localStorage.getItem('echo_best'), 10) || 0;
+                this.muted = localStorage.getItem('echo_muted') === '1';
+            } catch { /* storage unavailable: keep defaults */ }
+
+            this.pads.forEach(pad => {
+                pad.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    this.press(Number(pad.dataset.pad));
+                });
+            });
+            this.startBtn.addEventListener('click', () => this.begin());
+            this.muteBtn.addEventListener('click', () => this.toggleMute());
+
+            // Keyboard: keys 1-4 map to the four pads
+            document.addEventListener('keydown', (e) => {
+                if (arcadeApp.activeGame !== 'game-echo' || e.key.length !== 1) return;
+                const idx = '1234'.indexOf(e.key);
+                if (idx > -1) this.press(idx);
+            });
+
+            this.binded = true;
+        }
+
+        this.clearTimers();
+        this.sequence = []; this.step = 0; this.round = 0; this.state = 'idle';
+        this.roundEl.textContent = '0'; this.bestEl.textContent = this.best;
+        this.board.classList.add('locked');
+        this.pads.forEach(p => p.classList.remove('lit'));
+        this.setStatus('Watch the pattern, then repeat it', '');
+        this.startBtn.textContent = 'Start Game'; this.startBtn.disabled = false;
+        this.renderMute();
+    },
+
+    begin() {
+        this.ensureAudio();
+        this.clearTimers();
+        this.sequence = []; this.round = 0;
+        this.startBtn.textContent = 'Playing...'; this.startBtn.disabled = true;
+        this.nextRound();
+    },
+
+    nextRound() {
+        this.round++;
+        this.roundEl.textContent = this.round;
+        this.sequence.push(Math.floor(Math.random() * 4));
+        this.step = 0; this.state = 'showing';
+        this.board.classList.add('locked');
+        this.setStatus('Watch closely...', '');
+
+        // The sequence gets faster as rounds go on
+        const dur = Math.max(180, 460 - this.round * 20);
+        const gap = Math.max(100, 200 - this.round * 8);
+        const lead = 700;
+
+        this.sequence.forEach((pad, i) => {
+            this.later(() => this.flash(pad, dur), lead + i * (dur + gap));
+        });
+        this.later(() => {
+            this.state = 'input';
+            this.board.classList.remove('locked');
+            this.setStatus('Your turn!', '');
+        }, lead + this.sequence.length * (dur + gap));
+    },
+
+    press(i) {
+        if (this.state !== 'input') return;
+        this.ensureAudio();
+
+        if (i !== this.sequence[this.step]) {
+            this.pads[i].classList.add('lit');
+            this.later(() => this.pads[i].classList.remove('lit'), 250);
+            this.gameOver();
+            return;
+        }
+
+        this.flash(i, 220);
+        this.step++;
+
+        if (this.step === this.sequence.length) {
+            this.state = 'showing';
+            this.board.classList.add('locked');
+            if (this.round > this.best) {
+                this.best = this.round;
+                this.bestEl.textContent = this.best;
+                try { localStorage.setItem('echo_best', String(this.best)); } catch { /* ignore */ }
+            }
+            this.setStatus('✓ Nice!', 'correct');
+            this.later(() => this.nextRound(), 1000);
+        }
+    },
+
+    gameOver() {
+        this.state = 'over';
+        this.board.classList.add('locked');
+        this.board.classList.remove('shake');
+        void this.board.offsetWidth; // restart the shake animation
+        this.board.classList.add('shake');
+        this.tone(110, 0.45, 'sawtooth', 0.12);
+
+        const cleared = this.round - 1;
+        this.setStatus(
+            cleared > 0 ? `Game over! You cleared ${cleared} round${cleared === 1 ? '' : 's'}` : 'Game over! Give it another go',
+            'wrong'
+        );
+        this.startBtn.textContent = 'Play Again'; this.startBtn.disabled = false;
+    },
+
+    flash(i, ms) {
+        this.pads[i].classList.add('lit');
+        this.tone(this.tones[i], ms / 1000);
+        this.later(() => this.pads[i].classList.remove('lit'), ms);
+    },
+
+    setStatus(msg, cls) {
+        this.status.textContent = msg;
+        this.status.className = `feedback-box ${cls}`.trim();
+    },
+
+    // --- timers ---
+    later(fn, ms) { this.timers.push(setTimeout(fn, ms)); },
+    clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; },
+
+    // --- sound (Web Audio, no files needed) ---
+    ensureAudio() {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!this.audioCtx) this.audioCtx = new Ctx();
+            if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+        } catch { /* audio unavailable */ }
+    },
+
+    tone(freq, seconds, type = 'sine', volume = 0.18) {
+        if (this.muted || !this.audioCtx) return;
+        try {
+            const ctx = this.audioCtx, t = ctx.currentTime;
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = type; osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(volume, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + seconds + 0.05);
+        } catch { /* ignore */ }
+    },
+
+    toggleMute() {
+        this.muted = !this.muted;
+        try { localStorage.setItem('echo_muted', this.muted ? '1' : '0'); } catch { /* ignore */ }
+        this.renderMute();
+    },
+
+    renderMute() {
+        this.muteBtn.textContent = this.muted ? '🔇' : '🔊';
+        this.muteBtn.setAttribute('aria-label', this.muted ? 'Turn sound on' : 'Turn sound off');
+    },
+
+    teardown() {
+        this.clearTimers();
+        this.state = 'idle';
     }
 };
 
