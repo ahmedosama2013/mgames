@@ -75,6 +75,20 @@
                             <p>Repeat the growing sequence</p>
                         </div>
                     </div>
+                    <div class="lobby-card" data-target="game-2048" style="--accent-glow: #f97316;">
+                        <div class="lobby-icon" style="background-color: rgba(249, 115, 22, 0.15); color: #f97316; font-size: 0.95rem; font-weight: 800;">2048</div>
+                        <div class="lobby-info">
+                            <h3>2048</h3>
+                            <p>Swipe to merge the tiles</p>
+                        </div>
+                    </div>
+                    <div class="lobby-card" data-target="game-reaction" style="--accent-glow: #84cc16;">
+                        <div class="lobby-icon" style="background-color: rgba(132, 204, 22, 0.15); color: #84cc16;">⚡</div>
+                        <div class="lobby-info">
+                            <h3>Reaction Test</h3>
+                            <p>How fast are your reflexes?</p>
+                        </div>
+                    </div>
                 </div>
                 <footer class="lobby-footer">
                     <a href="https://github.com/ahmedosama2013/mgames" target="_blank" rel="noopener noreferrer" class="footer-link">View on GitHub ↗</a>
@@ -219,6 +233,30 @@
                     </div>
                 </div>
                 <button type="button" id="echo-start" class="primary-btn full-width">Start Game</button>
+            </section>
+            <section id="game-2048" class="game-section hidden">
+                <div class="score-row centralize stats-row">
+                    <div class="score-board g2048-score-box">Score: <span id="g2048-score">0</span></div>
+                    <div class="score-board">Best: <span id="g2048-best">0</span></div>
+                </div>
+                <div class="board-wrapper">
+                    <div class="g2048-board" id="g2048-board" aria-label="2048 board"></div>
+                </div>
+                <div id="g2048-feedback" class="feedback-box hidden"></div>
+                <button id="g2048-reset" class="primary-btn full-width">New Game</button>
+            </section>
+
+            <section id="game-reaction" class="game-section hidden">
+                <div class="score-row centralize stats-row">
+                    <div class="score-board">Best: <span id="rt-best">—</span></div>
+                    <div class="score-board">Avg: <span id="rt-avg">—</span></div>
+                </div>
+                <div id="rt-pad" class="reaction-pad rt-idle" role="button" tabindex="0" aria-label="Reaction pad">
+                    <div id="rt-main" class="rt-main">Tap to start</div>
+                    <div id="rt-sub" class="rt-sub">Wait for green, then tap as fast as you can</div>
+                </div>
+                <p id="rt-history" class="rt-history">No attempts yet</p>
+                <button id="rt-reset" class="secondary-btn full-width">Reset Stats</button>
             </section>
         </main>
     </div>

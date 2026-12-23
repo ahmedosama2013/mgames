@@ -9,7 +9,9 @@ const arcadeApp = {
         'game-snake': { title: 'Retro Snake', sub: 'Eat apples, avoid walls' },
         'game-highlow': { title: 'High-Low', sub: 'Guess the number' },
         'game-flappy': { title: 'Flappy Pixel', sub: 'Flap through obstacle pipes' },
-        'game-echo': { title: 'Pattern Echo', sub: 'Watch, then repeat' }
+        'game-echo': { title: 'Pattern Echo', sub: 'Watch, then repeat' },
+        'game-2048': { title: '2048', sub: 'Merge tiles to reach 2048' },
+        'game-reaction': { title: 'Reaction Test', sub: 'Tap when it turns green' }
     },
 
     init() {
@@ -109,12 +111,15 @@ const arcadeApp = {
         if (id === 'game-highlow') highLowGame.start();
         if (id === 'game-flappy') flappyGame.start();
         if (id === 'game-echo') echoGame.start();
+        if (id === 'game-2048') game2048.start();
+        if (id === 'game-reaction') reactionGame.start();
     },
 
     cleanupActiveLoops() {
         snakeGame.teardown();
         flappyGame.teardown();
         echoGame.teardown();
+        reactionGame.teardown();
     }
 };
 
@@ -901,6 +906,348 @@ const echoGame = {
 
     teardown() {
         this.clearTimers();
+        this.state = 'idle';
+    }
+};
+
+// --- GAME 8: 2048 ---
+const game2048 = {
+    grid: [], score: 0, best: 0, won: false, over: false,
+    tiles: [], pending: [], timer: null, binded: false,
+    startX: 0, startY: 0, tracking: false,
+    slideMs: 110, // keep in sync with the .g2048-tile transition
+
+    start() {
+        if (!this.binded) {
+            this.boardEl = document.getElementById('g2048-board');
+            this.scoreEl = document.getElementById('g2048-score');
+            this.bestEl = document.getElementById('g2048-best');
+            this.feedback = document.getElementById('g2048-feedback');
+
+            try { this.best = parseInt(localStorage.getItem('g2048_best'), 10) || 0; } catch { /* ignore */ }
+
+            // Static background of 16 empty slots
+            const bg = document.createElement('div');
+            bg.className = 'g2048-bg';
+            for (let i = 0; i < 16; i++) bg.appendChild(document.createElement('div'));
+            this.boardEl.appendChild(bg);
+
+            document.getElementById('g2048-reset').addEventListener('click', () => this.newGame());
+
+            // Keyboard: arrow keys or WASD
+            const keyMap = {
+                ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+                ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right'
+            };
+            document.addEventListener('keydown', (e) => {
+                if (arcadeApp.activeGame !== 'game-2048' || !keyMap[e.code]) return;
+                e.preventDefault();
+                if (!e.repeat) this.move(keyMap[e.code]);
+            });
+
+            // Swipe / drag: the move fires as soon as the gesture is clear, without waiting for release
+            this.boardEl.addEventListener('pointerdown', (e) => {
+                this.startX = e.clientX; this.startY = e.clientY; this.tracking = true;
+                if (this.boardEl.setPointerCapture) this.boardEl.setPointerCapture(e.pointerId);
+            });
+            const swipe = (e) => {
+                if (!this.tracking) return;
+                const dx = e.clientX - this.startX, dy = e.clientY - this.startY;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+                this.tracking = false;
+                if (Math.abs(dx) > Math.abs(dy)) this.move(dx > 0 ? 'right' : 'left');
+                else this.move(dy > 0 ? 'down' : 'up');
+            };
+            this.boardEl.addEventListener('pointermove', swipe);
+            this.boardEl.addEventListener('pointerup', (e) => { swipe(e); this.tracking = false; });
+            this.boardEl.addEventListener('pointercancel', () => { this.tracking = false; });
+
+            this.binded = true;
+        }
+        this.newGame();
+    },
+
+    newGame() {
+        this.settle();
+        this.grid = Array.from({ length: 4 }, () => Array(4).fill(0));
+        this.score = 0; this.won = false; this.over = false;
+        this.feedback.className = 'feedback-box hidden';
+        this.spawn(); this.spawn();
+        this.syncTiles();
+        this.updateScore(0);
+    },
+
+    // Rebuild all tile elements from the grid
+    syncTiles() {
+        this.tiles.flat().forEach(tile => tile && tile.el.remove());
+        this.tiles = this.grid.map((row, r) => row.map((v, c) => v ? this.createTile(v, r, c) : null));
+    },
+
+    createTile(value, r, c) {
+        const el = document.createElement('div');
+        const face = document.createElement('div');
+        el.className = 'g2048-tile';
+        el.appendChild(face);
+        const tile = { el, face };
+        this.paint(tile, value, 'pop');
+        this.place(tile, r, c);
+        this.boardEl.appendChild(el);
+        return tile;
+    },
+
+    paint(tile, value, effect) {
+        const digits = String(value).length;
+        tile.face.textContent = value;
+        tile.face.className = `g2048-face t${value > 2048 ? 'super' : value}`
+            + (digits >= 3 ? ` d${digits}` : '') + ` ${effect}`;
+    },
+
+    place(tile, r, c) {
+        tile.el.style.transform = `translate(calc(${c} * (100% + var(--gap))), calc(${r} * (100% + var(--gap))))`;
+    },
+
+    // Finish any merge that is still animating (so fast input never gets blocked)
+    settle() {
+        clearTimeout(this.timer);
+        this.pending.forEach(finish => finish());
+        this.pending = [];
+    },
+
+    spawn() {
+        const empty = [];
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (this.grid[r][c] === 0) empty.push([r, c]);
+        if (empty.length === 0) return null;
+        const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+        this.grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+        return [r, c];
+    },
+
+    // Cell coordinates for position j along line i, where j = 0 is the edge tiles slide toward
+    coord(dir, i, j) {
+        if (dir === 'left') return [i, j];
+        if (dir === 'right') return [i, 3 - j];
+        if (dir === 'up') return [j, i];
+        return [3 - j, i];
+    },
+
+    // "from" lists which original positions ended up in each output slot
+    slideLine(line) {
+        const src = [0, 1, 2, 3].filter(j => line[j] !== 0);
+        const out = [], from = [];
+        let gained = 0;
+        for (let k = 0; k < src.length; k++) {
+            const v = line[src[k]];
+            if (k + 1 < src.length && line[src[k + 1]] === v) {
+                out.push(v * 2); from.push([src[k], src[k + 1]]); gained += v * 2; k++;
+            } else {
+                out.push(v); from.push([src[k]]);
+            }
+        }
+        while (out.length < 4) out.push(0);
+        return { line: out, gained, from };
+    },
+
+    move(dir) {
+        if (this.over) return;
+        this.settle();
+
+        let moved = false, gained = 0;
+        const next = Array.from({ length: 4 }, () => Array(4).fill(null));
+        const merges = [];
+
+        for (let i = 0; i < 4; i++) {
+            const coords = [0, 1, 2, 3].map(j => this.coord(dir, i, j));
+            const res = this.slideLine(coords.map(([r, c]) => this.grid[r][c]));
+
+            res.from.forEach((sources, k) => {
+                const [r, c] = coords[k];
+                const [first, second] = sources.map(j => this.tiles[coords[j][0]][coords[j][1]]);
+                if (sources.length > 1 || sources[0] !== k) moved = true;
+                this.place(first, r, c);
+                next[r][c] = first;
+                if (second) {
+                    this.place(second, r, c);
+                    merges.push({ keep: first, drop: second, value: res.line[k] });
+                }
+            });
+            res.line.forEach((v, j) => { const [r, c] = coords[j]; this.grid[r][c] = v; });
+            gained += res.gained;
+        }
+        if (!moved) return;
+
+        this.tiles = next;
+        this.pending = merges.map(m => () => {
+            m.drop.el.remove();
+            this.paint(m.keep, m.value, 'merge');
+        });
+        this.timer = setTimeout(() => this.settle(), this.slideMs);
+
+        const spot = this.spawn();
+        if (spot) this.tiles[spot[0]][spot[1]] = this.createTile(this.grid[spot[0]][spot[1]], spot[0], spot[1]);
+
+        this.score += gained;
+        this.updateScore(gained);
+
+        if (!this.won && this.grid.some(row => row.some(v => v >= 2048))) {
+            this.won = true;
+            this.feedback.className = 'feedback-box correct';
+            this.feedback.textContent = '🎉 You made 2048! Keep going for a higher score.';
+        }
+        if (!this.canMove()) {
+            this.over = true;
+            this.feedback.className = 'feedback-box wrong';
+            this.feedback.textContent = `Game over! No moves left. Score: ${this.score}`;
+        }
+    },
+
+    canMove() {
+        for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+                const v = this.grid[r][c];
+                if (v === 0) return true;
+                if (c < 3 && v === this.grid[r][c + 1]) return true;
+                if (r < 3 && v === this.grid[r + 1][c]) return true;
+            }
+        }
+        return false;
+    },
+
+    updateScore(gained) {
+        if (this.score > this.best) {
+            this.best = this.score;
+            try { localStorage.setItem('g2048_best', String(this.best)); } catch { /* ignore */ }
+        }
+        this.scoreEl.textContent = this.score;
+        this.bestEl.textContent = this.best;
+        if (gained > 0) {
+            const pop = document.createElement('span');
+            pop.className = 'g2048-gain';
+            pop.textContent = `+${gained}`;
+            this.scoreEl.parentElement.appendChild(pop);
+            setTimeout(() => pop.remove(), 600);
+        }
+    }
+};
+
+// --- GAME 9: REACTION TEST ---
+const reactionGame = {
+    state: 'idle', timer: null, readyAt: 0, lockUntil: 0,
+    attempts: [], best: null, binded: false,
+
+    start() {
+        if (!this.binded) {
+            this.pad = document.getElementById('rt-pad');
+            this.mainEl = document.getElementById('rt-main');
+            this.subEl = document.getElementById('rt-sub');
+            this.bestEl = document.getElementById('rt-best');
+            this.avgEl = document.getElementById('rt-avg');
+            this.historyEl = document.getElementById('rt-history');
+
+            try {
+                const saved = parseInt(localStorage.getItem('reaction_best'), 10);
+                this.best = saved > 0 ? saved : null;
+            } catch { /* ignore */ }
+
+            this.pad.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                this.tap(e.timeStamp || performance.now());
+            });
+            document.addEventListener('keydown', (e) => {
+                if (arcadeApp.activeGame !== 'game-reaction') return;
+                if (e.target && e.target.closest && e.target.closest('button')) return;
+                if (e.code === 'Space' || e.code === 'Enter') {
+                    e.preventDefault();
+                    if (!e.repeat) this.tap(e.timeStamp || performance.now());
+                }
+            });
+            document.getElementById('rt-reset').addEventListener('click', () => this.resetStats());
+
+            this.binded = true;
+        }
+        this.teardown();
+        this.attempts = [];
+        this.setState('idle');
+        this.updateStats();
+    },
+
+    tap(now) {
+        if (this.state === 'wait') {
+            clearTimeout(this.timer);
+            this.lockUntil = now + 300;
+            this.setState('early');
+        } else if (this.state === 'go') {
+            const ms = Math.max(1, Math.round(now - this.readyAt));
+            this.record(ms);
+            this.lockUntil = now + 300;
+            this.setState('result', ms);
+        } else if (now >= this.lockUntil) {
+            this.beginWait();
+        }
+    },
+
+    beginWait() {
+        this.setState('wait');
+        const delay = 1500 + Math.random() * 3000;
+        this.timer = setTimeout(() => {
+            this.setState('go');
+            this.readyAt = performance.now();
+        }, delay);
+    },
+
+    record(ms) {
+        this.attempts.push(ms);
+        if (this.attempts.length > 5) this.attempts.shift();
+        if (this.best === null || ms < this.best) {
+            this.best = ms;
+            try { localStorage.setItem('reaction_best', String(ms)); } catch { /* ignore */ }
+        }
+        this.updateStats();
+    },
+
+    setState(state, ms) {
+        this.state = state;
+        const classes = { idle: 'rt-idle', wait: 'rt-wait', go: 'rt-go', early: 'rt-early', result: 'rt-idle' };
+        this.pad.className = `reaction-pad ${classes[state]}`;
+
+        if (state === 'idle') {
+            this.mainEl.textContent = 'Tap to start';
+            this.subEl.textContent = 'Wait for green, then tap as fast as you can';
+        } else if (state === 'wait') {
+            this.mainEl.textContent = 'Wait for green...';
+            this.subEl.textContent = "Don't tap yet!";
+        } else if (state === 'go') {
+            this.mainEl.textContent = 'TAP!';
+            this.subEl.textContent = '';
+        } else if (state === 'early') {
+            this.mainEl.textContent = 'Too soon!';
+            this.subEl.textContent = 'You tapped before it turned green. Tap to try again';
+        } else {
+            const rating = ms < 200 ? '⚡ Lightning fast' : ms < 250 ? 'Great' : ms < 300 ? 'Good' : ms < 400 ? 'Not bad' : 'Keep practicing';
+            this.mainEl.textContent = `${ms} ms`;
+            this.subEl.textContent = `${rating} · Tap to go again`;
+        }
+    },
+
+    updateStats() {
+        this.bestEl.textContent = this.best ? `${this.best} ms` : '—';
+        if (this.attempts.length) {
+            const avg = Math.round(this.attempts.reduce((a, b) => a + b, 0) / this.attempts.length);
+            this.avgEl.textContent = `${avg} ms`;
+            this.historyEl.textContent = `Last ${this.attempts.length}: ${this.attempts.join(' · ')} ms`;
+        } else {
+            this.avgEl.textContent = '—';
+            this.historyEl.textContent = 'No attempts yet';
+        }
+    },
+
+    resetStats() {
+        this.attempts = []; this.best = null;
+        try { localStorage.removeItem('reaction_best'); } catch { /* ignore */ }
+        this.updateStats();
+    },
+
+    teardown() {
+        clearTimeout(this.timer);
         this.state = 'idle';
     }
 };

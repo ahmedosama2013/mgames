@@ -1,6 +1,6 @@
 // MGames service worker
 // Bump CACHE_VERSION whenever you change index.html, style.css, script.js or the icons.
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `mgames-${CACHE_VERSION}`;
 
 const CORE_ASSETS = [

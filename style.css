@@ -512,6 +512,136 @@ body {
     80% { transform: translateX(5px); }
 }
 
+/* --- SHARED STAT ROW --- */
+.stats-row { gap: 10px; align-items: center; }
+.stats-row .score-board { padding: 8px 18px; }
+
+/* --- GAME 8: 2048 --- */
+.g2048-board {
+    --gap: 8px;
+    position: relative;
+    aspect-ratio: 1;
+    container-type: inline-size;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+}
+.g2048-board:active { cursor: grabbing; }
+.g2048-bg {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: var(--gap);
+}
+.g2048-bg div { border-radius: var(--radius-sm); background-color: rgba(128, 128, 128, 0.14); }
+
+/* The outer tile only slides; the inner face handles color and pop effects */
+.g2048-tile {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc((100% - 3 * var(--gap)) / 4);
+    height: calc((100% - 3 * var(--gap)) / 4);
+    transition: transform 0.11s ease-in-out;
+    will-change: transform;
+}
+.g2048-face {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    font-weight: 800;
+    font-size: 1.7rem;
+    font-size: 10cqw;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: #fff;
+}
+.g2048-face.d3 { font-size: 1.4rem; font-size: 8.5cqw; }
+.g2048-face.d4 { font-size: 1.15rem; font-size: 7cqw; }
+.g2048-face.d5 { font-size: 0.95rem; font-size: 5.8cqw; }
+.g2048-face.t2 { background-color: #dbeafe; color: #1e3a8a; }
+.g2048-face.t4 { background-color: #bfdbfe; color: #1e3a8a; }
+.g2048-face.t8 { background-color: #60a5fa; }
+.g2048-face.t16 { background-color: #3b82f6; }
+.g2048-face.t32 { background-color: #6366f1; }
+.g2048-face.t64 { background-color: #8b5cf6; }
+.g2048-face.t128 { background-color: #a855f7; box-shadow: 0 0 10px rgba(168, 85, 247, 0.4); }
+.g2048-face.t256 { background-color: #d946ef; box-shadow: 0 0 12px rgba(217, 70, 239, 0.45); }
+.g2048-face.t512 { background-color: #ec4899; box-shadow: 0 0 14px rgba(236, 72, 153, 0.5); }
+.g2048-face.t1024 { background-color: #f43f5e; box-shadow: 0 0 16px rgba(244, 63, 94, 0.55); }
+.g2048-face.t2048 { background-color: #f59e0b; box-shadow: 0 0 22px rgba(245, 158, 11, 0.7); }
+.g2048-face.tsuper { background-color: #10b981; box-shadow: 0 0 22px rgba(16, 185, 129, 0.7); }
+/* New tiles wait for the slide to finish before appearing */
+.g2048-face.pop { animation: tileIn 0.16s ease-out 0.09s both; }
+.g2048-face.merge { animation: tileMerge 0.16s ease-out; }
+
+.g2048-score-box { position: relative; }
+.g2048-gain {
+    position: absolute;
+    right: 12px;
+    top: 0;
+    font-weight: 800;
+    color: var(--accent);
+    pointer-events: none;
+    animation: gainFloat 0.6s ease-out forwards;
+}
+
+@keyframes tileIn {
+    from { opacity: 0; transform: scale(0.4); }
+    to { opacity: 1; transform: scale(1); }
+}
+@keyframes tileMerge {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.14); }
+    100% { transform: scale(1); }
+}
+@keyframes gainFloat {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .g2048-tile { transition: none; }
+    .g2048-face.pop, .g2048-face.merge { animation: none; }
+}
+
+/* --- GAME 9: REACTION TEST --- */
+.reaction-pad {
+    height: 240px;
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    outline: none;
+}
+.reaction-pad:focus-visible { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4); }
+.reaction-pad.rt-idle { background-color: var(--accent); }
+.reaction-pad.rt-wait { background-color: #ef4444; }
+.reaction-pad.rt-go { background-color: #10b981; }
+.reaction-pad.rt-early { background-color: #f59e0b; }
+.rt-main { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; }
+.rt-sub { font-size: 0.9rem; font-weight: 600; opacity: 0.9; }
+.rt-history { text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+
+@media (max-width: 480px) {
+    .reaction-pad { height: 210px; }
+    .rt-main { font-size: 1.9rem; }
+}
+
 /* --- ANIMATIONS --- */
 .completion-overlay {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--overlay-bg);
